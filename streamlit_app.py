@@ -1310,17 +1310,120 @@ if page == PAGE_FFT:
 
 
 # =========================================================
+# LOAD RIWAYAT FFT
+# =========================================================
+@st.cache_data(ttl=5, show_spinner=False)
+def load_fft_history(limit=100):
+    """Daftar riwayat FFT tanpa data_x/y/z agar tetap ringan."""
+    res = (
+        supabase.table("FFT")
+        .select("id,created_at,sample_count,sampling_frequency")
+        .order("id", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    return pd.DataFrame(res.data)
+
+
+@st.cache_data(ttl=60, max_entries=5, show_spinner=False)
+def load_fft_view_by_id(fft_id):
+    """Ambil satu data FFT berdasarkan id, lalu buat grafiknya."""
+    res = (
+        supabase.table("FFT")
+        .select(
+            "id,created_at,sample_count,sampling_frequency,data_x,data_y,data_z"
+        )
+        .eq("id", fft_id)
+        .limit(1)
+        .execute()
+    )
+    if not res.data:
+        return None
+    return build_fft_view(res.data[0])
+
+
+# =========================================================
 # HALAMAN 3 : RIWAYAT DATA MONITORING
 # =========================================================
-elif page == PAGE_HIST:
+elif_placeholder = None
+if page == PAGE_HIST:
 
     st.header("🗂️ Riwayat Data Monitoring")
 
     st.dataframe(
-        df.sort_values(
-            "id",
-            ascending=False
-        ),
+        df.sort_values("id", ascending=False),
         use_container_width=True,
         hide_index=True
     )
+
+    # =====================================================
+    # TABEL RIWAYAT FFT
+    # =====================================================
+    st.subheader("📊 Riwayat Data FFT")
+
+    try:
+        df_fft = load_fft_history()
+    except Exception as e:
+        st.error(f"Gagal mengambil riwayat FFT: {e}")
+        df_fft = pd.DataFrame()
+
+    if df_fft.empty:
+
+        st.info("Belum ada riwayat data FFT.")
+
+    else:
+
+        st.dataframe(
+            df_fft.rename(columns={
+                "id": "ID",
+                "created_at": "Waktu",
+                "sample_count": "Jumlah Sampel",
+                "sampling_frequency": "Sampling (Hz)"
+            }),
+            use_container_width=True,
+            hide_index=True
+        )
+
+        # =================================================
+        # LIHAT GRAFIK FFT LAMA
+        # =================================================
+        pilih_id = st.number_input(
+            "Masukkan ID FFT untuk melihat grafiknya",
+            min_value=1,
+            value=None,
+            step=1,
+            key="hist_fft_id"
+        )
+
+        if pilih_id is not None:
+
+            try:
+                view = load_fft_view_by_id(int(pilih_id))
+            except Exception as e:
+                view = {"error": f"Gagal memproses FFT: {e}"}
+
+            if view is None:
+                st.warning("ID FFT tidak ditemukan.")
+
+            elif view["error"]:
+                st.error(view["error"])
+
+            else:
+                for k, fig_t, fig_f in zip(
+                    "xyz", view["figs_time"], view["figs_fft"]
+                ):
+                    col_t, col_f = st.columns(2)
+                    with col_t:
+                        st.plotly_chart(
+                            fig_t, use_container_width=True, theme=None,
+                            config={"displayModeBar": False},
+                            key=f"hist_time_{k}"
+                        )
+                    with col_f:
+                        st.plotly_chart(
+                            fig_f, use_container_width=True, theme=None,
+                            config={"displayModeBar": False},
+                            key=f"hist_fft_{k}"
+                        )
+
+                st.caption(view["caption"])
