@@ -1378,9 +1378,9 @@ if page == PAGE_HIST:
                 "id": "ID",
                 "created_at": "Waktu",
                 "sample_count": "Jumlah Sampel",
-                "sampling_frequency": "Sampling (Hz)"
-                "data_x": "Data Sumbu X"
-                "data_y": "Data Sumbu Y"
+                "sampling_frequency": "Sampling (Hz)",
+                "data_x": "Data Sumbu X",
+                "data_y": "Data Sumbu Y",
                 "data_z": "Data Sumbu Z"
             }),
             use_container_width=True,
