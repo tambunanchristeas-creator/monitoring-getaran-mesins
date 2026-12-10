@@ -1312,35 +1312,26 @@ if page == PAGE_FFT:
 # =========================================================
 # LOAD RIWAYAT FFT
 # =========================================================
-@st.cache_data(ttl=5, show_spinner=False)
-def load_fft_history(limit=100):
-    """Daftar riwayat FFT tanpa data_x/y/z agar tetap ringan."""
-    res = (
-        supabase.table("FFT")
-        .select("id,created_at,sample_count,sampling_frequency")
-        .order("id", desc=True)
-        .limit(limit)
-        .execute()
-    )
-    return pd.DataFrame(res.data)
-
-
-@st.cache_data(ttl=60, max_entries=5, show_spinner=False)
-def load_fft_view_by_id(fft_id):
-    """Ambil satu data FFT berdasarkan id, lalu buat grafiknya."""
+@st.cache_data(ttl=30, show_spinner=False)
+def load_fft_history(limit=20):
+    """Riwayat FFT lengkap dengan data_x, data_y, data_z."""
     res = (
         supabase.table("FFT")
         .select(
             "id,created_at,sample_count,sampling_frequency,data_x,data_y,data_z"
         )
-        .eq("id", fft_id)
-        .limit(1)
+        .order("id", desc=True)
+        .limit(limit)
         .execute()
     )
-    if not res.data:
-        return None
-    return build_fft_view(res.data[0])
+    df_hist = pd.DataFrame(res.data)
 
+    # Ubah array menjadi teks agar tampil rapi di tabel
+    if not df_hist.empty:
+        for kolom in ["data_x", "data_y", "data_z"]:
+            df_hist[kolom] = df_hist[kolom].astype(str)
+
+    return df_hist
 
 # =========================================================
 # HALAMAN 3 : RIWAYAT DATA MONITORING
